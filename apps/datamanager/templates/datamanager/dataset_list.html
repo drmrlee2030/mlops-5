@@ -1,0 +1,64 @@
+{# apps/datamanager/templates/datamanager/dataset_list.html #}
+{% extends "base.html" %}
+{# {% import "macros.html" as macros %}  #}
+
+{% block content %}
+<h2 class="mb-4">데이터셋 목록 및 등록</h2>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                새 데이터셋 등록
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('datamanager.add_dataset') }}">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.filename.label(class="form-label") }}
+                        {{ form.filename(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.storage_url.label(class="form-label") }}
+                        {{ form.storage_url(class="form-control") }}
+                        <div class="form-text">S3, GCS 등 외부 스토리지 경로</div>
+                    </div>
+                    <div class="mb-3">
+                        {{ form.data.label(class="form-label") }}
+                        {{ form.data(class="form-control", rows=5) }}
+                        <div class="form-text">{{ form.data.description }}</div>
+                    </div>
+                    {{ form.submit(class="btn btn-primary") }}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                현재 등록된 데이터셋 ({{ datasets|length }}개)
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for dataset in datasets %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ dataset.filename }}</strong> 
+                        <span class="badge bg-secondary ms-2">ID: {{ dataset.id }}</span>
+                        {% if dataset.storage_url %}<span class="badge bg-info text-dark ms-2">외부 스토리지</span>{% endif %}
+                        <br>
+                        <small class="text-muted">등록일: {{ dataset.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                    </div>
+                    <a href="{{ url_for('datamanager.dataset_detail', dataset_id=dataset.id) }}" class="btn btn-sm btn-outline-dark">
+                        상세/이력 보기
+                    </a>
+                </li>
+                {% else %}
+                <li class="list-group-item text-center text-muted">등록된 데이터셋이 없습니다.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

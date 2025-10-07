@@ -5,7 +5,6 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash
 from .extensions import db, migrate, login_manager, csrf
 from .config import Config
-from .model_management import model_management
 
 # 전역 변수/인스턴스 초기화 (extensions.py에서 정의)
 def create_app():     #  factory 함수
@@ -34,13 +33,13 @@ def create_app():     #  factory 함수
     # 블루프린트 등록
     from .main import main
     from .auth import auth
-    from .data_management import data_management
-    from .model_management import model_management
+    from .datamanager import datamanager
+    from .modelmanager import modelmanager
 
     app.register_blueprint(main)
     app.register_blueprint(auth, url_prefix='/auth')
-    app.register_blueprint(data_management, url_prefix='/data_management')
-    app.register_blueprint(model_management, url_prefix='/model_management')
+    app.register_blueprint(datamanager, url_prefix='/datamanager')
+    app.register_blueprint(modelmanager, url_prefix='/modelmanager')
 
     # db 테이블 생성 및 관리자 초기계정 생성
     with app.app_context():

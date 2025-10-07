@@ -1,0 +1,91 @@
+{# apps/datamanager/templates/datamanager/dataset_detail.html #}
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <a href="{{ url_for('datamanager.dataset_list') }}" class="btn btn-secondary btn-sm mb-3">← 목록으로 돌아가기</a>
+        <h2 class="mb-0">데이터셋 상세: {{ dataset.filename }} <span class="badge bg-dark">ID: {{ dataset.id }}</span></h2>
+        <p class="text-muted">등록일: {{ dataset.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-5">
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                데이터셋 속성 (재현성 기준점)
+            </div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item"><strong>파일명:</strong> {{ dataset.filename }}</li>
+                <li class="list-group-item"><strong>스토리지 URL:</strong> {{ dataset.storage_url if dataset.storage_url else 'DB 내부 저장' }}</li>
+                <li class="list-group-item"><strong>원본 데이터:</strong> 
+                    {% if dataset.data %}
+                        <pre style="max-height: 200px; overflow-y: auto;">{{ dataset.data | tojson(indent=2) }}</pre>
+                    {% else %}
+                        없음
+                    {% endif %}
+                </li>
+                <li class="list-group-item">
+                    <strong>보존/폐기 상태:</strong> 
+                    {% if dataset.is_archived %}
+                        <span class="badge bg-warning">ARCHIVED</span> ({{ dataset.archived_at.strftime('%Y-%m-%d') }})
+                    {% elif dataset.is_deleted %}
+                        <span class="badge bg-danger">DELETED</span> ({{ dataset.deleted_at.strftime('%Y-%m-%d') }})
+                    {% else %}
+                        <span class="badge bg-success">ACTIVE</span>
+                    {% endif %}
+                </li>
+            </ul>
+            <div class="card-footer d-flex justify-content-end">
+                <form method="POST" action="{{ url_for('datamanager.archive_dataset', dataset_id=dataset.id) }}" class="me-2" onsubmit="return confirm('정말로 아카이브 하시겠습니까?')">
+                    <input type="hidden" name="action" value="archive">
+                    <button type="submit" class="btn btn-sm btn-warning" {% if dataset.is_archived or dataset.is_deleted %} disabled {% endif %}>아카이브</button>
+                </form>
+                <form method="POST" action="{{ url_for('datamanager.archive_dataset', dataset_id=dataset.id) }}" onsubmit="return confirm('정말로 소프트 삭제 하시겠습니까?')">
+                    <input type="hidden" name="action" value="delete">
+                    <button type="submit" class="btn btn-sm btn-danger" {% if dataset.is_deleted %} disabled {% endif %}>소프트 삭제</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">전처리 이력 (재생성 기반)</h4>
+            <a href="{{ url_for('datamanager.add_preprocessing', dataset_id=dataset.id) }}" class="btn btn-sm btn-primary">
+                + 새 전처리 이력 추가
+            </a>
+        </div>
+        
+        <div class="accordion" id="preprocessingHistory">
+            {% for info in history %}
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="heading{{ info.id }}">
+                    <button class="accordion-button {% if not loop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ info.id }}" aria-expanded="{% if loop.first %}true{% else %}false{% endif %}" aria-controls="collapse{{ info.id }}">
+                        <strong>Version #{{ loop.revindex }}</strong> - {{ info.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                        {% if info.is_deleted %}<span class="badge bg-danger ms-2">DELETED</span>{% endif %}
+                    </button>
+                </h2>
+                <div id="collapse{{ info.id }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" aria-labelledby="heading{{ info.id }}" data-bs-parent="#preprocessingHistory">
+                    <div class="accordion-body">
+                        <h5>전처리 단계 (Steps)</h5>
+                        <pre style="max-height: 150px; overflow-y: auto; background-color: #f8f9fa; padding: 10px;">{{ info.preprocessing_steps | tojson(indent=2) }}</pre>
+
+                        <h5>전처리 결과 데이터 (Processed Data)</h5>
+                        {% if info.processed_data %}
+                            <pre style="max-height: 150px; overflow-y: auto; background-color: #f8f9fa; padding: 10px;">{{ info.processed_data | tojson(indent=2) }}</pre>
+                        {% else %}
+                            <p class="text-muted">데이터는 저장되지 않았거나 외부 스토리지에 있습니다.</p>
+                        {% endif %}
+                        <p class="mt-3 text-end"><small class="text-muted">Log ID: {{ info.id }}</small></p>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info">이 데이터셋에 대한 전처리 이력이 없습니다.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{# apps/modelmanager/templates/modelmanager/model_detail.html #}
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('modelmanager.model_list') }}" class="btn btn-secondary btn-sm mb-3">← 모델 목록</a>
+
+<h2 class="mb-4">모델 **{{ model_info.name }}** 의 학습 실행 이력 (Training Runs)</h2>
+<div class="card mb-4">
+    <div class="card-header bg-success text-white">
+        모델 메타 정보
+    </div>
+    <ul class="list-group list-group-flush">
+        <li class="list-group-item"><strong>이름:</strong> {{ model_info.name }}</li>
+        <li class="list-group-item"><strong>타입:</strong> {{ model_info.model_type.value }}</li>
+        <li class="list-group-item"><strong>프로젝트:</strong> {{ model_info.project_name if model_info.project_name else '-' }}</li>
+        <li class="list-group-item"><strong>소유자:</strong> {{ model_info.owner }}</li>
+    </ul>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>총 **{{ training_runs|length }}회**의 학습 실행 기록</h4>
+    <a href="{{ url_for('modelmanager.add_training_run') }}" class="btn btn-primary btn-sm">
+        + 새 학습 실행 등록
+    </a>
+</div>
+
+<div class="list-group">
+    {% for run in training_runs %}
+    <div class="list-group-item list-group-item-action">
+        <div class="d-flex w-100 justify-content-between">
+            <h6 class="mb-1">
+                **{{ run.run_name }}** <span class="badge bg-dark ms-2">RUN ID: {{ run.id }}</span>
+            </h6>
+            <small class="text-muted">시작: {{ run.start_time.strftime('%Y-%m-%d %H:%M') }}</small>
+        </div>
+        <p class="mb-1">
+            **상태:** <span class="badge bg-{% if run.status.value == 'Completed' %}success{% elif run.status.value == 'Failed' %}danger{% else %}warning{% endif %}">{{ run.status.value }}</span> |
+            **코드 버전:** {{ run.code_version if run.code_version else '-' }}
+        </p>
+        <p class="mb-1 text-muted small">
+            데이터셋: {{ run.dataset.filename }} (ID: {{ run.dataset_id }})
+            {% if run.preprocessing_info_id %} | 전처리 이력: {{ run.preprocessing_info_id }} {% endif %}
+        </p>
+        <a href="{{ url_for('modelmanager.training_run_detail', run_id=run.id) }}" class="btn btn-sm btn-outline-info mt-2">
+            실험 상세 및 버전/결과 보기 (Audit)
+        </a>
+    </div>
+    {% else %}
+    <div class="alert alert-info">이 모델에 대한 학습 실행 이력이 없습니다.</div>
+    {% endfor %}
+</div>
+{% endblock %}

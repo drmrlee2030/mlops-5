@@ -1,0 +1,35 @@
+{# apps/datamanager/templates/datamanager/add_preprocessing.html #}
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('datamanager.dataset_detail', dataset_id=dataset.id) }}" class="btn btn-secondary btn-sm mb-3">← 이력 상세로 돌아가기</a>
+<h2 class="mb-4">데이터셋 **{{ dataset.filename }}** 에 대한 새 전처리 이력 추가</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="mb-3">
+                {{ form.preprocessing_steps.label(class="form-label") }}
+                {{ form.preprocessing_steps(class="form-control", rows=6) }}
+                <div class="form-text">{{ form.preprocessing_steps.description }}</div>
+                {% for error in form.preprocessing_steps.errors %}
+                    <span class="text-danger">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.processed_data.label(class="form-label") }}
+                {{ form.processed_data(class="form-control", rows=6) }}
+                <div class="form-text">{{ form.processed_data.description }}</div>
+                {% for error in form.processed_data.errors %}
+                    <span class="text-danger">{{ error }}</span>
+                {% endfor %}
+            </div>
+
+            {{ form.submit(class="btn btn-primary") }}
+        </form>
+    </div>
+</div>
+{% endblock %}

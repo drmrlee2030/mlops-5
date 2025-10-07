@@ -1,0 +1,61 @@
+{# apps/modelmanager/templates/modelmanager/add_training_run.html #}
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('modelmanager.model_list') }}" class="btn btn-secondary btn-sm mb-3">← 모델 목록</a>
+<h2 class="mb-4">새 학습 실행 이력 등록 (Training Run)</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.run_name.label(class="form-label") }}
+                    {{ form.run_name(class="form-control") }}
+                </div>
+                <div class="col-md-6 mb-3">
+                    {{ form.status.label(class="form-label") }}
+                    {{ form.status(class="form-select") }}
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    {{ form.model_info_id.label(class="form-label") }}
+                    {{ form.model_info_id(class="form-select") }}
+                </div>
+                <div class="col-md-4 mb-3">
+                    {{ form.dataset_id.label(class="form-label") }}
+                    {{ form.dataset_id(class="form-select") }}
+                </div>
+                <div class="col-md-4 mb-3">
+                    {{ form.preprocessing_info_id.label(class="form-label") }}
+                    {{ form.preprocessing_info_id(class="form-select") }}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.hyperparameters.label(class="form-label") }}
+                {{ form.hyperparameters(class="form-control", rows=5) }}
+                <div class="form-text">{{ form.hyperparameters.description }}</div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.code_version.label(class="form-label") }}
+                    {{ form.code_version(class="form-control") }}
+                </div>
+                <div class="col-md-6 mb-3">
+                    {{ form.error_message.label(class="form-label") }}
+                    {{ form.error_message(class="form-control") }}
+                </div>
+            </div>
+
+            {{ form.submit(class="btn btn-success w-100") }}
+        </form>
+    </div>
+</div>
+{% endblock %}
+

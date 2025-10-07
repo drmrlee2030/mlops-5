@@ -1,9 +1,10 @@
 # apps/dbmodels.py
 
-import enum, uuid
+import enum, uuid, json
 from datetime import datetime
 from flask_login import UserMixin
 from sqlalchemy import func, JSON
+from sqlalchemy.types import Enum as SQLAlchemyEnum 
 from werkzeug.security import generate_password_hash, check_password_hash
 from apps.extensions import db
 from enum import Enum
@@ -55,12 +56,44 @@ class PermissionType(enum.Enum): # 💡 추가 (권한 타입 예시)
     ADMIN = "admin"
     MANAGE = "manage"
 
+class ModelType(enum.Enum):
+    CLASSIFICATION = "Classification"
+    REGRESSION = "Regression"
+    GENERATIVE = "Generative"
+
 class TrainingStatus(enum.Enum):
     STARTED = 'Started'
     RUNNING = 'Running'
     COMPLETED = 'Completed'
     FAILED = 'Failed'
+    STOPPED = "stopped"
+
+class ServiceStatus(enum.Enum):
+    ACTIVE = "Active"
+    ARCHIVED = "Archived"
+    DELETED = "Deleted" # Soft Delete
     
+class APIKeyStatus(enum.Enum):
+    ACTIVE = "Active"
+    REVOKED = "Revoked"
+    
+class SubscriptionStatus(enum.Enum):
+    PENDING = "Pending"
+    APPROVED = "Approved"
+    EXPIRED = "Expired"
+    CANCELED = "Canceled"
+
+class DriftStatus(enum.Enum): # 데이터 드리프트 상태
+    NORMAL = "Normal"
+    WARNING = "Warning"
+    CRITICAL = "Critical"
+
+class AlertLevel(enum.Enum): # 시스템 경고 수준
+    NONE = "None"
+    INFO = "Info"
+    MEDIUM = "Medium"
+    HIGH = "High"
+
 # ====================================================================
 # USER & LOGGING Models
 # ====================================================================
@@ -382,8 +415,9 @@ class ModelInfo(db.Model):
     __tablename__ = "model_infos"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(64), nullable=False)
-    model_type = db.Column(db.String(64), nullable=False)
-    project = db.Column(db.String(128), nullable=True) # 💡 추가: 프로젝트(도메인별 활용, 권한 등)
+    model_type = db.Column(db.Enum(ModelType), nullable=False)  #
+    project_name = db.Column(db.String(128), nullable=True) # 💡 추가: 프로젝트(도메인별 활용, 권한 등)
+    #owner = db.Column(db.String(128), default="System")
     owner_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True) # 💡 추가: 모델 소유자
     created_at = db.Column(db.DateTime, default=datetime.now)
     is_deleted = db.Column(db.Boolean, default=False)
@@ -405,15 +439,27 @@ class ModelInfo(db.Model):
 class TrainingRun(db.Model):
     __tablename__ = "training_runs"
     id = db.Column(db.Integer, primary_key=True)
+    run_name = db.Column(db.String(128), nullable=False)   # 
     model_info_id = db.Column(db.Integer, db.ForeignKey('model_infos.id'), nullable=False)
     dataset_id = db.Column(db.Integer, db.ForeignKey('datasets.id'), nullable=False)
     preprocessing_info_id = db.Column(db.Integer, db.ForeignKey('preprocessing_infos.id'), nullable=True)
     hyperparameters = db.Column(JSON)
     # status 컬럼을 db.Enum으로 변경합니다.
     # Enum 타입의 멤버 값(value)을 DB에 문자열로 저장합니다.
-    status = db.Column(db.Enum(TrainingStatus, values_callable=lambda x: [e.value for e in x]), 
-                       default=TrainingStatus.STARTED, 
-                       nullable=False)    
+    #status = db.Column(db.Enum(TrainingStatus), 
+    #             default=TrainingStatus.STARTED, 
+    #             nullable=False)
+    #status = db.Column(db.Enum(TrainingStatus, values_callable=lambda x: [e.value for e in x]), 
+    #                   default=TrainingStatus.STARTED, 
+    #                   nullable=False)
+    status = db.Column(SQLAlchemyEnum(TrainingStatus, 
+                                     values_callable=lambda x: [e.value for e in x], # DB에 저장된 값이 Enum의 .value라고 가정
+                                     name='trainingstatus', 
+                                     create_constraint=True,
+                                     by_value=True),  # <-- 이 옵션이 핵심입니다!
+                       default=TrainingStatus.STARTED.value, # default 값도 .value로 설정
+                       nullable=False)          
+    created_at = db.Column(db.DateTime, default=datetime.now)   #
     start_time = db.Column(db.DateTime, default=datetime.now)
     end_time = db.Column(db.DateTime, nullable=True)
     code_version = db.Column(db.String(64), nullable=True)
@@ -425,6 +471,7 @@ class TrainingRun(db.Model):
     model_info = db.relationship('ModelInfo', back_populates='training_runs')
     dataset = db.relationship('Dataset', back_populates='training_runs')
     preprocessing_info = db.relationship('PreprocessingInfo', back_populates='training_runs')
+    #하나의 TrainingRun은 최대 하나의 ModelVersion을 가진다
     model_version = db.relationship('ModelVersion', back_populates='training_run', uselist=False)
 
     def soft_delete(self):
@@ -438,7 +485,8 @@ class ModelVersion(db.Model):
     training_run_id = db.Column(db.Integer, db.ForeignKey('training_runs.id'), unique=True, nullable=False)
     version_number = db.Column(db.String(30), nullable=False)
     model_blob = db.Column(db.LargeBinary, nullable=True)
-    artifact_path = db.Column(db.String(512), nullable=True) # 💡 추가: 외부저장경로
+    artifact_url = db.Column(db.String(512), nullable=True) # 💡 추가: 외부저장경로
+    primary_metric = db.Column(db.Float, nullable=False)
     metrics = db.Column(JSON)
     created_at = db.Column(db.DateTime, default=datetime.now)
     is_deployed = db.Column(db.Boolean, default=False)
@@ -463,14 +511,18 @@ class ModelVersion(db.Model):
 class MLResult(db.Model):
     __tablename__ = "ml_results"
     id = db.Column(db.Integer, primary_key=True)
-    training_run_id = db.Column(db.Integer, db.ForeignKey('training_runs.id'), unique=True, nullable=False)
-    features = db.Column(JSON)
-    target = db.Column(db.String(64))
-    metrics = db.Column(JSON)
+    # 1회 실시
+    #training_run_id = db.Column(db.Integer, db.ForeignKey('training_runs.id'), unique=True, nullable=False)
+    # 다수 실시 unique=True 삭제
+    training_run_id = db.Column(db.Integer, db.ForeignKey('training_runs.id'), nullable=False)
+    result_type = db.Column(db.String(64), default='Test_Set')  #
+    features_record = db.Column(JSON, nullable=True) 
+    target_record = db.Column(JSON, nullable=True) 
+    metrics_summary = db.Column(JSON, nullable=False) # DataRequired 였으므로 nullable=False 유지
     created_at = db.Column(db.DateTime, default=datetime.now)
     is_deleted = db.Column(db.Boolean, default=False) # 💡 추가
     deleted_at = db.Column(db.DateTime, nullable=True)
-    # training_run = db.relationship('TrainingRun', backref='ml_result', uselist=False) # TrainingRun에서 backref 처리 가능
+    training_run = db.relationship('TrainingRun', backref='ml_result') # TrainingRun에서 backref 처리 가능
 
     def soft_delete(self):
         self.is_deleted = True

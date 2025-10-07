@@ -1,0 +1,112 @@
+{# apps/modelmanager/templates/modelmanager/training_run_detail.html #}
+<!-- apps/modelmanager/templates/modelmanager/training_run_detail.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('modelmanager.model_list') }}" class="btn btn-secondary btn-sm mb-3">← 학습 실행 목록</a>
+<h2 class="mb-4">학습 실행 상세: **{{ run.run_name }}** (ID: {{ run.id }})</h2>
+
+<div class="row mb-5">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-primary text-white">실행 요약</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item"><strong>모델 정보:</strong> {{ run.model_info.name }} (ID: {{ run.model_info_id }})</li>
+                <li class="list-group-item"><strong>데이터셋:</strong> {{ run.dataset.filename }} (ID: {{ run.dataset_id }})</li>
+                <li class="list-group-item"><strong>전처리 ID:</strong> {{ run.preprocessing_info_id or 'N/A' }}</li>
+                <li class="list-group-item"><strong>코드 버전:</strong> {{ run.code_version or 'N/A' }}</li>
+                <li class="list-group-item"><strong>상태:</strong> <span class="badge bg-{% if run.status.value == 'COMPLETED' %}success{% elif run.status.value == 'FAILED' %}danger{% else %}warning text-dark{% endif %}">{{ run.status.value }}</span></li>
+                <li class="list-group-item json-viewer"><strong>하이퍼파라미터:</strong> <pre>{{ run.hyperparameters | tojson(indent=2) }}</pre></li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <!-- ML 결과 기록 폼 -->
+        <div class="card mb-3">
+            <div class="card-header bg-success text-white">ML 결과 기록 (MLResult)</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('modelmanager.add_ml_result') }}">
+                    {{ result_form.hidden_tag() }}
+                    {{ result_form.training_run_id(value=run.id, type='hidden') }}
+                    <div class="mb-3">{{ result_form.result_type(class="form-control", placeholder="Test_Set") }}</div>
+                    <div class="mb-3">{{ result_form.metrics_summary.label(class="form-label small") }}{{ result_form.metrics_summary(class="form-control", rows=3, placeholder="{\"accuracy\": 0.95, \"f1_score\": 0.94}") }}</div>
+                    <div class="mb-3">{{ result_form.features_record(class="form-control", rows=2, placeholder="특징 요약 (선택)") }}</div>
+                    {{ result_form.submit(class="btn btn-success w-100") }}
+                </form>
+            </div>
+        </div>
+        
+        <!-- 모델 버전 등록 폼 -->
+        <div class="card">
+            <div class="card-header bg-info text-white">모델 버전 등록 (ModelVersion)</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('modelmanager.add_model_version') }}">
+                    {{ version_form.hidden_tag() }}
+                    {{ version_form.training_run_id(value=run.id, type='hidden') }}
+                    <div class="row">
+                        <div class="col-md-6 mb-3">{{ version_form.version_number(class="form-control", placeholder="V1.0") }}</div>
+                        <div class="col-md-6 mb-3">{{ version_form.primary_metric(class="form-control", placeholder="주요 지표 값 (e.g., 0.95)") }}</div>
+                    </div>
+                    <div class="mb-3">{{ version_form.artifact_url(class="form-control", placeholder="s3://model-bucket/v1.0.pkl") }}</div>
+                    <div class="mb-3">{{ version_form.metrics(class="form-control", rows=2, placeholder="전체 지표 JSON (선택)") }}</div>
+                    {{ version_form.submit(class="btn btn-info w-100") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- ML 결과 목록 -->
+    <div class="col-md-6">
+        <h4 class="mb-3">ML 결과 이력 ({{ ml_results|length }}건)</h4>
+        <div class="accordion" id="resultAccordion">
+            {% for result in ml_results %}
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="resultHeading{{ result.id }}">
+                    <button class="accordion-button collapsed bg-light small" type="button" data-bs-toggle="collapse" data-bs-target="#resultCollapse{{ result.id }}">
+                        ID: {{ result.id }} | {{ result.result_type }} ({{ result.created_at.strftime('%Y-%m-%d %H:%M') }})
+                    </button>
+                </h2>
+                <div id="resultCollapse{{ result.id }}" class="accordion-collapse collapse" data-bs-parent="#resultAccordion">
+                    <div class="accordion-body json-viewer">
+                        <p><strong>평가 지표 (Metrics):</strong></p>
+                        <pre>{{ result.metrics_summary | tojson(indent=2) }}</pre>
+                        <p><strong>특징/타겟 요약:</strong></p>
+                        <pre>{{ result.features_record | tojson(indent=2) }}</pre>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info">기록된 ML 결과가 없습니다.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- 모델 버전 목록 -->
+    <div class="col-md-6">
+        <h4 class="mb-3">모델 버전 이력 ({{ model_versions|length }}건)</h4>
+        <ul class="list-group">
+            {% for version in model_versions %}
+            <li class="list-group-item">
+                <strong>V{{ version.version_number }}</strong> (ID: {{ version.id }})
+                <span class="badge bg-{% if version.is_deployed %}danger{% else %}secondary{% endif %} float-end">
+                    {% if version.is_deployed %}DEPLOYED{% else %}STAGED{% endif %}
+                </span>
+                <p class="small mb-0 mt-1">
+                    <strong>지표:</strong> <span class="text-success">{{ version.primary_metric }}</span> | 
+                    <strong>URL:</strong> <a href="{{ version.artifact_url }}" target="_blank" class="text-truncate d-inline-block" style="max-width: 70%;">{{ version.artifact_url }}</a>
+                </p>
+                <div class="json-viewer small">
+                    <pre style="max-height: 50px; overflow: hidden; margin-top: 5px;">{{ version.metrics | tojson(indent=2) }}</pre>
+                </div>
+            </li>
+            {% else %}
+            <div class="alert alert-info">등록된 모델 버전이 없습니다.</div>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}
+

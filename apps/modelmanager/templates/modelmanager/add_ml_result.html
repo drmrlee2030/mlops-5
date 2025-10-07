@@ -1,0 +1,41 @@
+<!-- apps/modelmanager/templates/modelmanager/add_ml_result.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('modelmanager.training_run_detail', run_id=run.id) }}" class="btn btn-secondary btn-sm mb-3">← 실행 상세</a>
+<h2 class="mb-4">학습 실행 **{{ run.run_name }}** 에 대한 ML 결과 기록 추가</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="mb-3">
+                {{ form.result_type.label(class="form-label") }}
+                {{ form.result_type(class="form-select") }}
+            </div>
+
+            <div class="mb-3">
+                {{ form.metrics_summary.label(class="form-label") }}
+                {{ form.metrics_summary(class="form-control", rows=4) }}
+                <div class="form-text">최종 Accuracy, F1-Score 등을 JSON으로 요약 기록합니다.</div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.features_record.label(class="form-label") }}
+                {{ form.features_record(class="form-control", rows=3) }}
+                <div class="form-text">Audit을 위해 사용된 입력 feature의 일부를 JSON으로 기록합니다. (선택 사항)</div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.target_record.label(class="form-label") }}
+                {{ form.target_record(class="form-control", rows=3) }}
+                <div class="form-text">Audit을 위해 사용된 Target 값의 일부를 JSON으로 기록합니다. (선택 사항)</div>
+            </div>
+
+            {{ form.submit(class="btn btn-primary w-100") }}
+        </form>
+    </div>
+</div>
+{% endblock %}

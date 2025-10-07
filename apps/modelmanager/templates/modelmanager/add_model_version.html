@@ -1,0 +1,53 @@
+<!-- apps/modelmanager/templates/modelmanager/add_model_version.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('modelmanager.training_run_detail', run_id=run.id) }}" class="btn btn-secondary btn-sm mb-3">← 실행 상세</a>
+<h2 class="mb-4">학습 실행 **{{ run.run_name }}** 에 대한 새 모델 버전 등록</h2>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.version_number.label(class="form-label") }}
+                    {{ form.version_number(class="form-control") }}
+                </div>
+                <div class="col-md-6 mb-3">
+                    {{ form.primary_metric.label(class="form-label") }}
+                    {{ form.primary_metric(class="form-control") }}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.artifact_url.label(class="form-label") }}
+                {{ form.artifact_url(class="form-control") }}
+                <div class="form-text">모델 파일이 저장된 S3, GCS 등의 외부 경로를 기록합니다.</div>
+            </div>
+
+            <div class="mb-3">
+                {{ form.metrics.label(class="form-label") }}
+                {{ form.metrics(class="form-control", rows=4) }}
+                <div class="form-text">{{ form.metrics.description }}</div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3 form-check">
+                    {{ form.is_deployed(class="form-check-input") }}
+                    {{ form.is_deployed.label(class="form-check-label") }}
+                </div>
+                <div class="col-md-6 mb-3">
+                    {{ form.deployment_url.label(class="form-label") }}
+                    {{ form.deployment_url(class="form-control") }}
+                </div>
+            </div>
+
+            {{ form.submit(class="btn btn-primary w-100") }}
+        </form>
+    </div>
+</div>
+{% endblock %}
+

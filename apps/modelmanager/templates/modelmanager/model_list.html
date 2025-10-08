@@ -30,7 +30,7 @@
             <div class="card-body">
                 <form method="POST" action="{{ url_for('modelmanager.add_training_run') }}">
                     {{ run_form.hidden_tag() }}
-                    <div class="mb-3">{{ run_form.run_name(class="form-control", placeholder="Run-2024-05-15") }}</div>
+                    <div class="mb-3">{{ run_form.run_name(class="form-control", placeholder="Run-20XX-01-01") }}</div>
                     <div class="mb-3">{{ run_form.model_info_id.label(class="form-label") }}{{ run_form.model_info_id(class="form-select") }}</div>
                     <div class="row">
                         <div class="col-md-6 mb-3">{{ run_form.dataset_id.label(class="form-label small") }}{{ run_form.dataset_id(class="form-select") }}</div>
@@ -86,23 +86,53 @@
             <div class="alert alert-warning">등록된 학습 실행이 없습니다.</div>
             {% endfor %}
         </div>
-
         <h4 class="mb-3">최종 모델 버전 목록</h4>
-        <ul class="list-group">
-            {% for version in model_versions %}
-            <li class="list-group-item d-flex justify-content-between align-items-center bg-light">
-                <div>
-                    <strong>V{{ version.version_number }}</strong> (Run ID: {{ version.training_run_id }}) | 
-                    <strong>Primary Metric:</strong> <span class="text-success">{{ version.primary_metric }}</span>
-                </div>
-                <span class="badge bg-{% if version.is_deployed %}danger{% else %}secondary{% endif %} rounded-pill">
-                    {% if version.is_deployed %}DEPLOYED{% else %}STAGED{% endif %}
-                </span>
-            </li>
-            {% else %}
-             <li class="list-group-item list-group-item-warning">등록된 모델 버전이 없습니다.</li>
-            {% endfor %}
-        </ul>
+        <table class="table table-bordered table-striped small">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>버전</th>
+                    <th>주요 지표</th>
+                    <th>등록일</th>
+                    <th>배포 상태</th>
+                    <th>액션</th>  
+                </tr>
+            </thead>
+            <tbody>
+                {% for version in model_versions %}
+                <tr>
+                    <td>{{ version.id }}</td>
+                    <td><strong>V {{ version.version_number }}</strong></td>
+                    <td><span class="text-success">{{ version.primary_metric }}</span></td>
+                    <td>{{ version.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td>
+                        {% if version.is_deployed %}
+                            <span class="badge bg-danger">DEPLOYED</span>
+                        {% else %}
+                            <span class="badge bg-secondary">STAGED</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if not version.is_deployed %}
+                        <form method="POST" action="{{ url_for('modelmanager.deploy_model', version_id=version.id) }}" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}"> 
+                            <button type="submit" class="btn btn-sm btn-success" 
+                                    onclick="return confirm('모델 버전 V{{ version.version_number }}를 배포하시겠습니까?');">
+                                배포하기
+                            </button>
+                        </form>
+                        {% else %}
+                            <button class="btn btn-sm btn-outline-secondary" disabled>배포 완료</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted">등록된 모델 버전이 없습니다.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

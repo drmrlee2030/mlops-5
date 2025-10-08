@@ -1,0 +1,74 @@
+<!-- apps/servicemanager/templates/servicemanager/service_detail.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('servicemanager.service_list') }}" class="btn btn-secondary btn-sm mb-3">← 서비스 목록</a>
+<h2 class="mb-4">서비스 상세: **{{ service.name }}** (ID: {{ service.id }})</h2>
+
+<div class="row mb-4">
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-primary text-white">서비스 요약</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item"><strong>상태:</strong> <span class="badge bg-success">{{ service.status }}</span></li>
+                <li class="list-group-item"><strong>API Endpoint:</strong> <code>{{ service.service_endpoint }}</code></li>
+                <li class="list-group-item">
+                    <strong>현재 모델 버전:</strong> 
+                    {% if service.current_model_version %}
+                        V{{ service.current_model_version.version_number }} (MVID: {{ service.current_model_version_id }})
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </li>
+                <li class="list-group-item"><strong>등록일:</strong> {{ service.created_at.strftime('%Y-%m-%d %H:%M') }}</li>
+                <li class="list-group-item"><strong>설명:</strong> {{ service.description or 'N/A' }}</li>
+            </ul>
+        </div>
+        <a href="{{ url_for('servicemanager.manage_keys', service_id=service.id) }}" class="btn btn-warning mt-3 w-100">API Key 관리로 이동</a>
+        <a href="{{ url_for('servicemanager.prediction_log', service_id=service.id) }}" class="btn btn-dark mt-2 w-100">예측/모니터링 로그 추적</a>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card mb-3">
+            <div class="card-header bg-success text-white">구독 이력 등록/변경</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('servicemanager.add_subscription', service_id=service.id) }}">
+                    {{ sub_form.hidden_tag() }}
+                    {{ sub_form.service_id(value=service.id, type='hidden') }}
+                    <div class="row">
+                        <div class="col-md-5">{{ sub_form.user_id(class="form-control", placeholder="사용자 ID (e.g., user_A)") }}</div>
+                        <div class="col-md-4">{{ sub_form.status(class="form-select") }}</div>
+                        <div class="col-md-3">{{ sub_form.submit(class="btn btn-success w-100") }}</div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <h5 class="mt-4">구독자 목록 ({{ subscriptions|length }}명)</h5>
+        <ul class="list-group small">
+            {% for sub in subscriptions %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>User ID: {{ sub.user_id }}</strong><br>
+                    
+                    <small>
+                        {% if sub.approval_date %}
+                            승인일: {{ sub.approval_date.strftime('%Y-%m-%d %H:%M') }}
+                        {% else %}
+                            요청일: {{ sub.request_date.strftime('%Y-%m-%d %H:%M') }} (미승인)
+                        {% endif %}
+                    </small>
+                </div>
+                
+                <span class="badge bg-{% if sub.status == 'APPROVED' %}success{% elif sub.status == 'EXPIRED' or sub.status == 'REVOKE' %}danger{% else %}warning text-dark{% endif %}">
+                    {{ sub.status }}
+                </span>
+            </li>
+            {% else %}
+            <li class="list-group-item list-group-item-info">등록된 구독 이력이 없습니다.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

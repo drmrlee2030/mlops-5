@@ -69,19 +69,22 @@ class TrainingStatus(enum.Enum):
     STOPPED = "stopped"
 
 class ServiceStatus(enum.Enum):
-    ACTIVE = "Active"
-    ARCHIVED = "Archived"
-    DELETED = "Deleted" # Soft Delete
-    
+    PENDING = 'PENDING'
+    RUNNING = 'RUNNING'
+    #ACTIVE = 'ACTIVE'
+    STOPPED = 'STOPPED'
+    DELETED = 'DELETED' # 뷰 함수에서 사용 중
+    FAILED = 'FAILED'
+
 class APIKeyStatus(enum.Enum):
-    ACTIVE = "Active"
-    REVOKED = "Revoked"
+    ACTIVE = "ACTIVE"
+    REVOKED = "REVOKED"
     
 class SubscriptionStatus(enum.Enum):
-    PENDING = "Pending"
-    APPROVED = "Approved"
-    EXPIRED = "Expired"
-    CANCELED = "Canceled"
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    EXPIRED = "EXPIRED"
+    CANCELED = "CANCELED"
 
 class DriftStatus(enum.Enum): # 데이터 드리프트 상태
     NORMAL = "Normal"
@@ -267,10 +270,19 @@ class MatchLog(db.Model):
 class Service(db.Model):
     __tablename__ = "services"
     id = db.Column(db.Integer, primary_key=True)
-    servicename = db.Column(db.String(100), unique=True, nullable=False)
+    name = db.Column(db.String(128), unique=True, nullable=False)   #
     is_active = db.Column(db.Boolean, default=True)
+    # ServiceStatus Enum을 사용하여 서비스의 상태를 관리합니다.
+    status = db.Column(SQLAlchemyEnum(ServiceStatus), default=ServiceStatus.PENDING, nullable=False)    
     is_auto = db.Column(db.Boolean, default=True)
     price = db.Column(db.Integer, default=0, nullable=False)
+    price_plan = db.Column(db.String(50), nullable=True) # 필드의 타입은 실제 데이터에 맞게 조정하세요.
+    # 이 필드는 보통 'model_version' 테이블의 ID를 참조하는 외래 키(Foreign Key)입니다.
+    current_model_version_id = db.Column(
+        db.Integer, 
+        db.ForeignKey('model_versions.id'), # 외래 키 설정 (모델 이름은 프로젝트에 따라 다를 수 있음)
+        nullable=True # 필요에 따라 nullable 설정
+    )
     description = db.Column(db.Text, nullable=False)
     keywords = db.Column(db.String(200), nullable=False)
     service_endpoint = db.Column(db.String(255), nullable=True)
@@ -284,6 +296,13 @@ class Service(db.Model):
     usage_logs = db.relationship('UsageLog', back_populates='service', lazy=True, cascade="all, delete-orphan")
     prediction_results = db.relationship('PredictionResult', back_populates='service', lazy=True, cascade="all, delete-orphan")
     permissions = db.relationship('UserPermission', back_populates='service', lazy=True)
+    # 💡 외래 키(current_model_version_id)를 사용하여 ModelVersion 객체를 쉽게 가져오기 위한 관계 설정
+    # 이 관계를 추가해야 템플릿에서 'service.current_model_version' 접근이 가능해집니다.
+    current_model_version = db.relationship(
+        'ModelVersion', 
+        foreign_keys=[current_model_version_id], 
+        uselist=False
+    )
 
     def soft_delete(self):
         self.is_deleted = True
@@ -318,10 +337,15 @@ class Subscription(db.Model):
 class APIKey(db.Model):
     __tablename__ = "api_keys"
     id = db.Column(db.Integer, primary_key=True)
+    # [핵심]: API 키의 해시 값을 저장할 컬럼을 'key_hash'로 명확히 정의
+    key_hash = db.Column(db.String(256), nullable=False, unique=True)    
     key_string = db.Column(db.String(32), unique=True, nullable=False, default=lambda: str(uuid.uuid4()).replace('-', '')[:32])
     description = db.Column(db.String(100), nullable=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), index=True, comment="Key 소유 사용자ID")
+    service_id = db.Column(db.Integer, db.ForeignKey('services.id'), nullable=False) 
     is_active = db.Column(db.Boolean, default=True)
+    # 'status' 컬럼을 Enum 또는 String으로 추가
+    status = db.Column(db.String(50), default='ACTIVE', nullable=False)     
     created_at = db.Column(db.DateTime, default=datetime.now)
     last_used = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     usage_count = db.Column(db.Integer, default=0)
@@ -332,6 +356,7 @@ class APIKey(db.Model):
     user = db.relationship("User", back_populates="api_keys")
     usage_logs = db.relationship('UsageLog', back_populates='api_key', lazy=True)
     prediction_results = db.relationship("PredictionResult", back_populates="api_key", lazy=True, cascade="all, delete-orphan")
+    service = db.relationship('Service', backref=db.backref('api_keys', lazy=True))
 
     def generate_key(self) -> None:
         self.key_string = str(uuid.uuid4()).replace('-', '')[:32]

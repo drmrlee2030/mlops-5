@@ -1,0 +1,178 @@
+<!-- apps/servicemanager/templates/servicemanager/prediction_log.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('servicemanager.service_detail', service_id=service.id) }}" class="btn btn-secondary btn-sm mb-3">← 서비스 상세</a>
+
+<h2 class="mb-4">서비스 **{{ service.name }}** 의 사용 로그 및 **모니터링 추적**</h2>
+
+<div class="row">
+    <!-- 폼 섹션 (예측 결과, 사용 로그, 모니터링 로그) -->
+    <div class="col-md-5">
+        <!-- 예측 결과 기록 폼 -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                새 예측 결과 기록 (PredictionResult)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('servicemanager.add_prediction_result', service_id=service.id) }}">
+                    {{ result_form.hidden_tag() }}
+                    <div class="row">
+                        <div class="col-md-6 mb-3">{{ result_form.user_id(class="form-control", placeholder="User ID") }}</div>
+                        <div class="col-md-6 mb-3">{{ result_form.api_key_id(class="form-control", placeholder="API Key ID") }}</div>
+                    </div>
+                    <div class="mb-3">{{ result_form.model_version_id.label(class="form-label") }}{{ result_form.model_version_id(class="form-select") }}</div>
+                    <div class="mb-3">{{ result_form.input_data.label(class="form-label small") }}{{ result_form.input_data(class="form-control", rows=3, placeholder="{\"sepal_length\": 5.1, ...}") }}</div>
+                    <div class="mb-3">{{ result_form.output_result.label(class="form-label small") }}{{ result_form.output_result(class="form-control", rows=3, placeholder="{\"prediction\": \"Iris-setosa\", \"prob\": 0.98}") }}</div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3 form-check">
+                            {{ result_form.is_success(class="form-check-input") }} {{ result_form.is_success.label(class="form-check-label") }}
+                        </div>
+                        <div class="col-md-8 mb-3">{{ result_form.satisfaction_score(class="form-control", placeholder="만족도 점수 (1-5)") }}</div>
+                    </div>
+                    <div class="mb-3">{{ result_form.feedback(class="form-control", placeholder="사용자 피드백 (선택 사항)") }}</div>
+                    {{ result_form.submit(class="btn btn-primary w-100") }}
+                </form>
+            </div>
+        </div>
+        
+        <!-- NEW: 모니터링 로그 기록 폼 -->
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                새 모니터링 로그 기록 (MonitoringLog)
+            </div>
+            <div class="card-body">
+                 <form method="POST" action="{{ url_for('servicemanager.add_monitoring_log', service_id=service.id) }}">
+                    {{ monitoring_form.hidden_tag() }}
+                    <div class="mb-3">{{ monitoring_form.prediction_result_id.label(class="form-label") }}
+                        <small class="text-danger">(필수: 상단의 Prediction ID와 연결)</small>
+                        {{ monitoring_form.prediction_result_id(class="form-select") }}
+                    </div>
+
+                    <h6 class="mt-3 text-secondary">데이터 드리프트 추적</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">{{ monitoring_form.drift_score(class="form-control", placeholder="Drift Score") }}</div>
+                        <div class="col-md-4 mb-3">{{ monitoring_form.drift_threshold(class="form-control", placeholder="Threshold (e.g. 0.1)") }}</div>
+                        <div class="col-md-4 mb-3">{{ monitoring_form.drift_status(class="form-select") }}</div>
+                    </div>
+                    
+                    <h6 class="mt-3 text-secondary">운영 지연 및 경고</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">{{ monitoring_form.latency_ms(class="form-control", placeholder="Latency (ms)") }}</div>
+                        <div class="col-md-4 mb-3">{{ monitoring_form.fail_count(class="form-control", placeholder="Fail Count") }}</div>
+                        <div class="col-md-4 mb-3">{{ monitoring_form.alert_level(class="form-select") }}</div>
+                    </div>
+                    <div class="mb-3">{{ monitoring_form.alert_message(class="form-control", placeholder="경고 메시지") }}</div>
+                    {{ monitoring_form.submit(class="btn btn-warning w-100") }}
+                </form>
+            </div>
+        </div>
+        
+        <!-- 사용 로그 기록 폼 -->
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                새 사용 로그 기록 (UsageLog)
+            </div>
+            <div class="card-body">
+                 <form method="POST" action="{{ url_for('servicemanager.add_usage_log', service_id=service.id) }}">
+                    {{ log_form.hidden_tag() }}
+                    <div class="mb-3">{{ log_form.api_key_id(class="form-control", placeholder="API Key ID (사용자 추적)") }}</div>
+                    <div class="mb-3">{{ log_form.endpoint(class="form-control", placeholder="/api/v1/predict") }}</div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">{{ log_form.request_volume(class="form-control", placeholder="사용량 (e.g. 1)") }}</div>
+                        <div class="col-md-4 mb-3">{{ log_form.latency_ms(class="form-control", placeholder="지연 시간(ms)") }}</div>
+                        <div class="col-md-4 mb-3 form-check d-flex align-items-center">
+                            {{ log_form.is_error(class="form-check-input") }} {{ log_form.is_error.label(class="form-check-label") }}
+                        </div>
+                    </div>
+                    <div class="mb-3">{{ log_form.error_message(class="form-control", placeholder="에러 메시지 (선택 사항)") }}</div>
+                    {{ log_form.submit(class="btn btn-dark w-100") }}
+                </form>
+            </div>
+        </div>
+        
+    </div>
+    
+    <!-- 기록 목록 (종단간 추적) -->
+    <div class="col-md-7">
+        <h4 class="mb-3">최근 예측 결과 (Prediction Results) - **종단간 추적**</h4>
+        <div class="accordion mb-4" id="predictionResults">
+            {% for result in results %}
+            <div class="accordion-item">
+                {% set collapse_id = 'resCollapse' ~ result.id %}
+                <h2 class="accordion-header" id="resHeading{{ result.id }}">
+                    <button class="accordion-button collapsed small" type="button" data-bs-toggle="collapse" data-bs-target="#{{ collapse_id }}">
+                        **ID: {{ result.id }}** | User: {{ result.user_id }} | V{{ result.model_version.version_number }} | 
+                        <span class="badge bg-{% if result.is_success %}success{% else %}danger{% endif %} ms-1">{% if result.is_success %}SUCCESS{% else %}FAILURE{% endif %}</span>
+                        <span class="text-muted ms-2">{{ result.predicted_at.strftime('%H:%M:%S') }}</span>
+                    </button>
+                </h2>
+                <div id="{{ collapse_id }}" class="accordion-collapse collapse" data-bs-parent="#predictionResults">
+                    <div class="accordion-body json-viewer small">
+                        <p class="mb-1"><strong>Key/Model:</strong> Key ID {{ result.api_key_id if result.api_key_id else '-' }} / MVID {{ result.model_version_id }}</p>
+                        <p class="mb-1">
+                            <strong>만족도:</strong> <span class="badge bg-info">{{ result.satisfaction_score if result.satisfaction_score else '-' }}</span> / 
+                            <strong>피드백:</strong> {{ result.feedback if result.feedback else '없음' }}
+                        </p>
+                        
+                        <h6 class="mt-3">Input / Output Data</h6>
+                        <pre style="max-height: 80px;">{{ result.input_data | tojson(indent=2) }}</pre>
+                        <pre style="max-height: 80px;">{{ result.output_result | tojson(indent=2) }}</pre>
+                        
+                        <h6 class="mt-3 text-primary">모니터링 로그 (Monitoring Logs)</h6>
+                        {% if result.monitoring_logs %}
+                            {% for log in result.monitoring_logs %}
+                            <div class="p-2 mb-1 border rounded {% if log.alert_level.value == 'HIGH' %}border-danger{% elif log.drift_status.value == 'CRITICAL' %}border-warning{% endif %}">
+                                <small class="d-block">
+                                    <strong>로그 시간:</strong> {{ log.logged_at.strftime('%H:%M:%S') }} | 
+                                    <strong>경고:</strong> <span class="badge bg-{% if log.alert_level.value == 'HIGH' %}danger{% elif log.alert_level.value == 'MEDIUM' %}warning{% else %}success{% endif %}">{{ log.alert_level.value }}</span> (Fail: {{ log.fail_count }})
+                                </small>
+                                <small class="d-block">
+                                    <strong>Drift Score:</strong> {{ log.drift_score }} (Th: {{ log.drift_threshold }}) | Status: <span class="badge bg-{% if log.drift_status.value == 'CRITICAL' %}danger{% elif log.drift_status.value == 'WARNING' %}warning{% else %}secondary{% endif %}">{{ log.drift_status.value }}</span>
+                                </small>
+                                <small class="d-block">
+                                    <strong>Latency:</strong> {{ log.latency_ms }} ms
+                                </small>
+                                {% if log.alert_message %}
+                                <small class="text-danger d-block">Alert Msg: {{ log.alert_message }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <small class="text-muted">이 예측 결과에 대한 모니터링 로그가 없습니다. (ID {{ result.id }}를 이용해 모니터링 로그를 기록하세요)</small>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info text-center">기록된 예측 결과가 없습니다.</div>
+            {% endfor %}
+        </div>
+        
+        <h4 class="mb-3">최근 사용 로그 (Usage Logs)</h4>
+        <div class="list-group small">
+            {% for log in logs %}
+            <li class="list-group-item list-group-item-action {% if log.is_error %}list-group-item-danger{% endif %}">
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1 text-truncate">Endpoint: {{ log.endpoint }}</h6>
+                    <small>{{ log.logged_at.strftime('%H:%M:%S') }}</small>
+                </div>
+                <p class="mb-1">
+                    API Key ID: {{ log.api_key_id if log.api_key_id else '-' }} | 
+                    Volume: {{ log.request_volume }} | 
+                    Latency: {{ log.latency_ms }} ms
+                </p>
+                {% if log.is_error %}
+                <p class="mb-0 text-danger">Error: {{ log.error_message }}</p>
+                {% endif %}
+            </li>
+            {% else %}
+            <div class="alert alert-info small text-center">기록된 사용 로그가 없습니다.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

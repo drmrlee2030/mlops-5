@@ -1,10 +1,12 @@
+# apps/modelmanager/views.py
 from flask import Blueprint, render_template, redirect, request, url_for, flash
 from apps.extensions import db
 from apps.dbmodels import ModelInfo, ModelType, TrainingRun, MLResult, ModelVersion, TrainingStatus, Dataset, PreprocessingInfo
 from .forms import ModelInfoForm, TrainingRunForm, MLResultForm, ModelVersionForm, get_dataset_choices, get_preproc_choices
 import json
 from sqlalchemy.exc import IntegrityError
-
+from datetime import datetime, timezone
+from flask_wtf.csrf import generate_csrf # 이 함수가 필요합니다.
 from . import modelmanager # <--- 이 줄이 핵심입니다.
 
 # --- ModelInfo (모델 생성 및 관리) ---
@@ -34,7 +36,9 @@ def model_list():
                            model_info_form=model_info_form,
                            run_form=run_form,
                            result_form=result_form,
-                           version_form=version_form)
+                           version_form=version_form,
+                           csrf_token=generate_csrf()  # CSRF 토큰을 템플릿에서 직접 접근할 수 있도록 전달 추가
+    )
 
 @modelmanager.route('/add_model_info', methods=['POST'])
 def add_model_info():
@@ -205,7 +209,7 @@ def add_model_version():
             if not metrics_json:
                  # DB 모델이 NOT NULL이거나, JSON 타입이 아닌 TEXT/STRING이라면 필요
                  metrics_json = json.dumps({}) 
-            
+            # 동일 코드 metrics_json = form.metrics.data if form.metrics.data else json.dumps({})
             # 3. ModelVersion 객체 생성 시 모든 필수 인자를 전달합니다.
             new_version = ModelVersion(
                 # 필수 외래키 전달: NOT NULL 제약 조건 충족
@@ -218,13 +222,13 @@ def add_model_version():
                 
                 # metrics 필드 전달 (DB에서 NOT NULL이라면 필수)
                 metrics=metrics_json 
-                
+                # is_deployed는 DB 모델의 기본값(False)에 의존하거나, 명시적으로 False로 설정합니다.
                 # 참고: model_blob이 DB에서 NOT NULL이라면 여기서 기본값(예: 'N/A')을 전달해야 합니다.
             )
 
             db.session.add(new_version)
             db.session.commit()
-            flash(f'모델 버전 {new_version.version_number} 등록 완료!', 'success')
+            flash(f'모델 버전 {new_version.version_number} 등록 완료! (미배포 상태)', 'success')
 
         except Exception as e:
             db.session.rollback()
@@ -232,3 +236,40 @@ def add_model_version():
             print(f"등록 오류 상세: {e}") 
             
     return redirect(url_for('modelmanager.model_list'))
+
+# =========================================================================
+# 💡 [배포를 위한 신규 기능] deploy_model: 미배포 모델을 배포 상태로 변경
+# =========================================================================
+
+@modelmanager.route('/deploy_model/<int:version_id>', methods=['POST'])
+def deploy_model(version_id):
+    """특정 모델 버전을 '배포됨' 상태로 변경하고 배포 시간을 기록합니다."""
+    # CSRF 보호는 Flask-WTF의 form.hidden_tag() 또는 직접 토큰 검증을 통해 이뤄져야 합니다.
+    # 여기서는 간단히 POST 요청 확인만 합니다.
+    
+    if request.method == 'POST':
+        model_version = ModelVersion.query.get(version_id)
+        
+        if not model_version:
+            flash(f'오류: ID {version_id}인 모델 버전을 찾을 수 없습니다.', 'danger')
+            return redirect(url_for('.model_list'))
+            
+        if model_version.is_deployed:
+            flash(f'모델 버전 {model_version.version_number}는 이미 배포된 상태입니다. 🔄', 'info')
+            return redirect(url_for('.model_list'))
+
+        try:
+            # 💡 is_deployed 상태를 True로 변경합니다. (배포 실행)
+            model_version.is_deployed = True
+            model_version.deployed_at = datetime.now(timezone.utc)
+            
+            # TODO: 실제 배포 작업(서빙 환경 구성) 로직을 여기에 추가합니다.
+            
+            db.session.commit()
+            flash(f'모델 버전 {model_version.version_number}가 성공적으로 **배포**되었습니다. ✅', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'모델 배포 상태 변경 오류: {type(e).__name__}', 'danger')
+            print(f"모델 배포 오류 상세: {e}") 
+            
+    return redirect(url_for('.model_list'))

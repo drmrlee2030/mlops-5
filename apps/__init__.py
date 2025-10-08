@@ -35,11 +35,13 @@ def create_app():     #  factory 함수
     from .auth import auth
     from .datamanager import datamanager
     from .modelmanager import modelmanager
+    from .servicemanager import servicemanager
 
     app.register_blueprint(main)
     app.register_blueprint(auth, url_prefix='/auth')
     app.register_blueprint(datamanager, url_prefix='/datamanager')
     app.register_blueprint(modelmanager, url_prefix='/modelmanager')
+    app.register_blueprint(servicemanager, url_prefix='/servicemanager')
 
     # db 테이블 생성 및 관리자 초기계정 생성
     with app.app_context():

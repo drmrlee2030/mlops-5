@@ -1,0 +1,53 @@
+<!-- apps/servicemanager/templates/servicemanager/manage_keys.html -->
+
+{% extends "base.html" %}
+
+{% block content %}
+<a href="{{ url_for('servicemanager.service_detail', service_id=service.id) }}" class="btn btn-secondary btn-sm mb-3">← 서비스 상세</a>
+<h2 class="mb-4">서비스 **{{ service.name }}** 의 API Key 관리</h2>
+
+<div class="row">
+    <!-- API Key 발급 폼 -->
+    <div class="col-md-5">
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                새 API Key 발급
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('servicemanager.manage_keys', service_id=service.id) }}">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">{{ form.user_id(class="form-control", placeholder="사용자 ID (e.g., customer_B)") }}</div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">{{ form.daily_limit(class="form-control", placeholder="일일 요청 제한 (e.g., 1000)") }}</div>
+                        <div class="col-md-6 mb-3">{{ form.monthly_limit(class="form-control", placeholder="월간 요청 제한 (e.g., 30000)") }}</div>
+                    </div>
+                    <div class="mb-3">{{ form.status(class="form-select") }}</div>
+                    {{ form.submit(class="btn btn-warning w-100") }}
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- API Key 목록 -->
+    <div class="col-md-7">
+        <h4 class="mb-3">발급된 API Key 목록 ({{ keys|length }}건)</h4>
+        <ul class="list-group small">
+            {% for key in keys %}
+            <li class="list-group-item d-flex justify-content-between align-items-center bg-light">
+                <div>
+                    <strong>ID {{ key.id }}</strong> | User: {{ key.user_id }}<br>
+                    <small>
+                        일일 제한: {{ key.daily_limit }} (사용: {{ key.current_daily_usage }})
+                    </small>
+                </div>
+                <span class="badge bg-{% if key.status.value == 'ACTIVE' %}success{% else %}danger{% endif %}">
+                    {{ key.status.value }}
+                </span>
+            </li>
+            {% else %}
+            <li class="list-group-item list-group-item-info">발급된 API Key가 없습니다.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}
